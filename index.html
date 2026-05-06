@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>eBay リサーチツール — キーワード一括リサーチ自動化</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:   #3665f3;
+      --blue-d: #1a44c7;
+      --yellow: #f5af02;
+      --ink:    #1a1a2e;
+      --sub:    #4a4a6a;
+      --bg:     #f4f6fb;
+      --card:   #ffffff;
+      --border: #dde3f0;
+      --green:  #0d7a3e;
+      --red:    #c0392b;
+      --mono:   "Consolas", "Courier New", monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
+    }
+
+    /* ── ヘッダー ── */
+    header {
+      background: linear-gradient(135deg, #0f1f5c 0%, #1a44c7 55%, #3665f3 100%);
+      color: #fff;
+      text-align: center;
+      padding: 72px 24px 64px;
+      position: relative;
+      overflow: hidden;
+    }
+    header::before {
+      content: "";
+      position: absolute; inset: 0;
+      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    }
+    header .badge {
+      display: inline-block;
+      background: rgba(245,175,2,0.25);
+      border: 1px solid rgba(245,175,2,0.6);
+      border-radius: 999px;
+      font-size: 0.78rem;
+      padding: 4px 14px;
+      letter-spacing: .06em;
+      margin-bottom: 20px;
+      color: #ffd966;
+    }
+    header h1 {
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+    header h1 span { color: var(--yellow); }
+    header p.catch {
+      font-size: clamp(1rem, 2.5vw, 1.2rem);
+      opacity: 0.88;
+      max-width: 620px;
+      margin: 0 auto 36px;
+    }
+    .btn-gh {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      color: var(--blue-d);
+      font-weight: 700;
+      font-size: 1rem;
+      padding: 14px 32px;
+      border-radius: 8px;
+      text-decoration: none;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .btn-gh:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,0,0,0.25); }
+
+    /* ── セクション共通 ── */
+    section { padding: 72px 24px; }
+    .inner { max-width: 900px; margin: 0 auto; }
+    .sec-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      color: var(--blue);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    h2 {
+      font-size: clamp(1.5rem, 3.5vw, 2rem);
+      font-weight: 800;
+      margin-bottom: 40px;
+      color: var(--ink);
+    }
+
+    /* ── 概要 ── */
+    #overview { background: #fff; }
+    .flow {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 48px;
+    }
+    .flow-box {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 28px;
+      text-align: center;
+      min-width: 160px;
+    }
+    .flow-box .icon { font-size: 2rem; margin-bottom: 8px; }
+    .flow-box .label { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
+    .flow-box .sub { font-size: 0.78rem; color: var(--sub); margin-top: 4px; }
+    .flow-arrow {
+      font-size: 1.8rem;
+      color: var(--blue);
+      padding: 0 12px;
+      font-weight: 700;
+    }
+
+    /* ── 取得データ ── */
+    .data-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+    }
+    .data-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      border-top: 4px solid var(--blue);
+    }
+    .data-card .num { font-size: 2rem; font-weight: 800; color: var(--blue); }
+    .data-card .name { font-size: 0.85rem; color: var(--sub); margin-top: 4px; }
+    .data-card .desc { font-size: 0.78rem; color: var(--sub); margin-top: 8px; line-height: 1.5; }
+
+    /* ── 機能 ── */
+    #features { background: var(--bg); }
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+    .feat-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 24px;
+      border: 1.5px solid var(--border);
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .feat-icon {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--blue) 0%, #6a8fff 100%);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+    .feat-card h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 6px; }
+    .feat-card p { font-size: 0.83rem; color: var(--sub); line-height: 1.6; }
+
+    /* ── 出力サンプル ── */
+    #demo { background: #fff; }
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1.5px solid var(--border); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    thead { background: linear-gradient(135deg, #0f1f5c 0%, var(--blue) 100%); color: #fff; }
+    thead th { padding: 13px 16px; text-align: left; font-weight: 700; white-space: nowrap; }
+    tbody tr:nth-child(even) { background: #f7f9ff; }
+    tbody td { padding: 12px 16px; border-top: 1px solid var(--border); }
+    td.kw { font-weight: 600; color: var(--ink); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.rate { text-align: right; font-weight: 700; }
+    td.rate.high { color: var(--green); }
+    td.rate.low { color: var(--sub); }
+    td.price { text-align: right; font-weight: 700; color: var(--blue-d); font-variant-numeric: tabular-nums; }
+    td.ok { color: var(--green); font-weight: 700; }
+    .note { font-size: 0.78rem; color: var(--sub); margin-top: 12px; }
+
+    /* ── 技術スタック ── */
+    #stack { background: var(--bg); }
+    .stack-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .stack-item {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .stack-item .tag {
+      background: var(--blue);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .stack-item .name { font-size: 0.88rem; font-weight: 600; }
+    .stack-item .role { font-size: 0.75rem; color: var(--sub); margin-top: 2px; }
+
+    /* ── 使い方 ── */
+    #howto { background: #fff; }
+    .steps { display: flex; flex-direction: column; gap: 20px; }
+    .step {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .step-num {
+      width: 40px; height: 40px;
+      background: var(--blue);
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 800;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-body h3 { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+    .step-body p { font-size: 0.85rem; color: var(--sub); }
+
+    /* ── 動作環境 ── */
+    #env { background: var(--bg); }
+    .env-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .env-chip {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    /* ── フッター ── */
+    footer {
+      background: var(--ink);
+      color: rgba(255,255,255,0.55);
+      text-align: center;
+      padding: 32px 24px;
+      font-size: 0.82rem;
+    }
+    footer a { color: rgba(255,255,255,0.7); text-decoration: none; }
+    footer a:hover { color: #fff; }
+
+    @media (max-width: 600px) {
+      .flow-arrow { display: none; }
+      .flow { gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ヘッダー -->
+<header>
+  <div class="badge">Python / Playwright / openpyxl / ttkbootstrap</div>
+  <h1>eBay <span>リサーチツール</span></h1>
+  <p class="catch">Excelにキーワードを並べるだけで、出品件数・落札件数・落札率・最高落札価格を一括取得。</p>
+  <a href="https://github.com/thukasab/ebay-research-tool" class="btn-gh">
+    ⬡ GitHub で見る
+  </a>
+</header>
+
+<!-- 概要 -->
+<section id="overview">
+  <div class="inner">
+    <div class="sec-label">Overview</div>
+    <h2>どんなツールか</h2>
+
+    <div class="flow">
+      <div class="flow-box">
+        <div class="icon">📋</div>
+        <div class="label">Excelに入力</div>
+        <div class="sub">キーワード一覧<br>設定（待機・休憩）</div>
+      </div>
+      <div class="flow-arrow">▶</div>
+      <div class="flow-box">
+        <div class="icon">🤖</div>
+        <div class="label">自動リサーチ</div>
+        <div class="sub">eBayを順番に検索<br>ランダム待機で安全処理</div>
+      </div>
+      <div class="flow-arrow">▶</div>
+      <div class="flow-box">
+        <div class="icon">📊</div>
+        <div class="label">Excelへ出力</div>
+        <div class="sub">4項目を1行ごとに<br>リアルタイム書き込み</div>
+      </div>
+    </div>
+
+    <div class="data-grid">
+      <div class="data-card">
+        <div class="num">①</div>
+        <div class="name">出品件数</div>
+        <div class="desc">現在eBayに出品されている件数をキーワード別に取得</div>
+      </div>
+      <div class="data-card">
+        <div class="num">②</div>
+        <div class="name">落札件数</div>
+        <div class="desc">直近90日間のSold Items件数を取得</div>
+      </div>
+      <div class="data-card">
+        <div class="num">③</div>
+        <div class="name">落札率</div>
+        <div class="desc">落札件数 ÷ 出品件数を自動計算（%表示）</div>
+      </div>
+      <div class="data-card">
+        <div class="num">④</div>
+        <div class="name">最高落札価格</div>
+        <div class="desc">直近90日の最高落札価格を円換算（処理時点レート適用）</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 機能 -->
+<section id="features">
+  <div class="inner">
+    <div class="sec-label">Features</div>
+    <h2>主な機能</h2>
+    <div class="feat-grid">
+      <div class="feat-card">
+        <div class="feat-icon">🔄</div>
+        <div>
+          <h3>途中停止→再開対応</h3>
+          <p>処理済み行はF列ステータスで管理。中断後に再実行しても未処理のキーワードから自動的に再開。</p>
+        </div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">⏱</div>
+        <div>
+          <h3>ランダム待機・休憩処理</h3>
+          <p>キーワード間のランダム待機（秒）とN件ごとの休憩（秒）をExcel設定欄で細かく調整可能。</p>
+        </div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">⚠️</div>
+        <div>
+          <h3>エラー時の継続処理</h3>
+          <p>NetworkError（3回リトライ）・ParseError発生時はH列にエラー内容を記録し、次のキーワードへ処理を継続。</p>
+        </div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📝</div>
+        <div>
+          <h3>ログ出力</h3>
+          <p>処理内容・エラー・為替レートをすべてタイムスタンプ付きのログファイルへ記録。</p>
+        </div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🖥</div>
+        <div>
+          <h3>GUIで直感操作</h3>
+          <p>ファイル選択・進捗バー・処理件数・エラー件数をリアルタイム表示。停止ボタンでソフト中断にも対応。</p>
+        </div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📦</div>
+        <div>
+          <h3>exe化対応</h3>
+          <p>PyInstallerで単一exeに固めて配布可能。Pythonのインストール不要で即利用できる。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 出力サンプル -->
+<section id="demo">
+  <div class="inner">
+    <div class="sec-label">Demo Output</div>
+    <h2>実際の出力サンプル</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>キーワード</th>
+            <th style="text-align:right">出品件数</th>
+            <th style="text-align:right">落札件数</th>
+            <th style="text-align:right">落札率</th>
+            <th style="text-align:right">最高落札価格（JPY）</th>
+            <th>ステータス</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="kw">Nintendo Switch</td>
+            <td class="num">852</td>
+            <td class="num">288</td>
+            <td class="rate high">33.8%</td>
+            <td class="price">¥197,350</td>
+            <td class="ok">処理済み</td>
+          </tr>
+          <tr>
+            <td class="kw">Pokemon card PSA 10</td>
+            <td class="num">10</td>
+            <td class="num">10</td>
+            <td class="rate high">100.0%</td>
+            <td class="price">¥1,736,680</td>
+            <td class="ok">処理済み</td>
+          </tr>
+          <tr>
+            <td class="kw">Sony Walkman vintage</td>
+            <td class="num">109</td>
+            <td class="num">7</td>
+            <td class="rate low">6.4%</td>
+            <td class="price">¥207,770</td>
+            <td class="ok">処理済み</td>
+          </tr>
+          <tr>
+            <td class="kw">Canon film camera</td>
+            <td class="num">4,900</td>
+            <td class="num">2,300</td>
+            <td class="rate high">46.9%</td>
+            <td class="price">¥947,278</td>
+            <td class="ok">処理済み</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">※ 上記データは実際にツールを実行して取得した結果です。為替レートは処理時点のリアルタイムレートを適用。</p>
+  </div>
+</section>
+
+<!-- 技術スタック -->
+<section id="stack">
+  <div class="inner">
+    <div class="sec-label">Tech Stack</div>
+    <h2>技術スタック</h2>
+    <div class="stack-grid">
+      <div class="stack-item">
+        <div>
+          <div class="tag">Browser</div>
+          <div class="name">Playwright</div>
+          <div class="role">ブラウザ自動操作・Bot対策回避</div>
+        </div>
+      </div>
+      <div class="stack-item">
+        <div>
+          <div class="tag">Stealth</div>
+          <div class="name">playwright-stealth</div>
+          <div class="role">Cloudflare / Bot検出回避</div>
+        </div>
+      </div>
+      <div class="stack-item">
+        <div>
+          <div class="tag">Excel</div>
+          <div class="name">openpyxl</div>
+          <div class="role">Excel読み書き・進捗セル更新</div>
+        </div>
+      </div>
+      <div class="stack-item">
+        <div>
+          <div class="tag">GUI</div>
+          <div class="name">ttkbootstrap</div>
+          <div class="role">モダンなGUI・進捗バー表示</div>
+        </div>
+      </div>
+      <div class="stack-item">
+        <div>
+          <div class="tag">Currency</div>
+          <div class="name">ExchangeRate API</div>
+          <div class="role">USD→JPY リアルタイム換算</div>
+        </div>
+      </div>
+      <div class="stack-item">
+        <div>
+          <div class="tag">Dist</div>
+          <div class="name">PyInstaller</div>
+          <div class="role">単一exe配布</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 使い方 -->
+<section id="howto">
+  <div class="inner">
+    <div class="sec-label">How to Use</div>
+    <h2>使い方</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h3>Excelにキーワードを入力</h3>
+          <p>テンプレートExcelのA11行目以降にリサーチしたいキーワードを入力。コンディション・待機時間・休憩設定もExcel上で管理できます。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h3>ツールを起動してファイルを選択</h3>
+          <p>eBayリサーチツール.exeを起動し、「参照」ボタンで対象のExcelファイルを選択します。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h3>「開始」を押して待つだけ</h3>
+          <p>進捗バーとログがリアルタイムで更新されます。完了後、Excelに結果が書き込まれています。途中で「停止」ボタンを押せばその場で中断・後から再開も可能です。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 動作環境 -->
+<section id="env">
+  <div class="inner">
+    <div class="sec-label">Environment</div>
+    <h2>動作環境</h2>
+    <div class="env-list">
+      <div class="env-chip">🪟 Windows 11</div>
+      <div class="env-chip">🐍 Python 3.11+</div>
+      <div class="env-chip">🌐 Google Chrome（インストール済み）</div>
+      <div class="env-chip">📊 Microsoft Excel</div>
+    </div>
+  </div>
+</section>
+
+<!-- フッター -->
+<footer>
+  <p>eBay リサーチツール &nbsp;|&nbsp; <a href="https://github.com/thukasab/ebay-research-tool">GitHub</a></p>
+  <p style="margin-top:8px">Built with Python · Playwright · ttkbootstrap</p>
+</footer>
+
+</body>
+</html>
